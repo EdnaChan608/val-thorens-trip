@@ -250,6 +250,7 @@ function renderGear(){
 
 /* ---- who does what ---- */
 const mins = t => { const m = /^(\d\d?):(\d\d)$/.exec(t || ''); return m ? m[1]*60 + +m[2] : null; }, hm = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const ord = (t,e,n) => { const a = mins(t), b = mins(e); return String(a === null ? 9999 : a).padStart(4,'0') + String(b === null ? 9999 : b).padStart(4,'0') + String(n || '').toLowerCase(); };
 const present = (i,d) => { const f = data.people[i] || {}; return d >= (f.od || DAYS[0]) && d <= (f.rd || DAYS[7]); };
 const span = e => { const a = mins(e.t); if (a === null) return null; const b = mins(e.e); return [a, b !== null && b > a ? b : a+60]; };
 $('chips').innerHTML = DAYS.map((d,i) => `<button data-day="${i}"><b>${dt(d).getDate()}</b>${WD[dt(d).getDay()]}</button>`).join('');
@@ -283,11 +284,11 @@ const nest = id => { const n = NEST[id]; if (!n) return ''; const [k,l,one1] = n
 function renderDays(){
  if (!got.events || !got.people){ $('days').innerHTML = wait; return; }
  $('days').innerHTML = DAYS.map((d,n) => {
-  const evs = all('events').filter(([,e]) => e.d === d).sort((a,b) => (a[1].t || '99').localeCompare(b[1].t || '99'));
+  const evs = all('events').filter(([,e]) => e.d === d).sort((a,b) => ord(a[1].t,a[1].e,a[1].title) < ord(b[1].t,b[1].e,b[1].title) ? -1 : 1);
   const fg = new Map(); for (const i of IDS){ const f = data.people[i] || {}; for (const x of [f.od === d && [f.oarr || 'TBC', f.oto ? 'Land at '+f.oto : 'Arrive'], f.rd === d && [f.rdep || 'TBC', 'Fly home'+(f.rfr ? ' from '+f.rfr : '')]]) if (x){ const k = x.join('|'); fg.has(k) ? fg.get(k)[2].push(i) : fg.set(k,[...x,[i]]); } }
-  const fl = [...fg.values()].sort((a,b) => a[0].localeCompare(b[0]));
+  const fl = [...fg.values()];
   return `<section class="day" id="day-${n}"><div class="dh"><h2>${dn(d)}<small>${n === 0 ? 'Lyon, then up the mountain' : n === 7 ? 'Down to Lyon, fly home' : d === '2027-05-01' ? 'French public holiday' : ''}</small></h2>${addBtn('events',d,'Add a lesson or plan')}</div>`
-   + board(d,evs) + [...fl.map(([t,x,ids]) => [/^\d/.test(t) ? t : '98', `<div class="ev"><div class="t">${esc(t)}</div><div>${hd(`<h3>${esc(x)}</h3>`,ids)}</div></div>`]), ...evs.map(([id,e]) => { return [e.t || '99', `<div class="ev"><div class="t">${esc(e.t) || 'TBC'}${e.e ? `<small>${esc(e.e)}</small>` : ''}</div><div>${hd(`<h3>${esc(e.title)}<span class="is">${safe(e.url) ? linkBtn(e.url) : ''}${editBtn('events',id,e.title)}</span></h3>`,inn(e))}${e.place ? `<div class="w">Meet: ${esc(e.place)}</div>` : ''}${e.note ? `<div class="w nt">${esc(e.note)}</div>` : ''}${nest(id)}</div></div>`]; })].sort((a,b) => a[0].localeCompare(b[0])).map(x => x[1]).join('')
+   + board(d,evs) + [...fl.map(([t,x,ids]) => [ord(t,'',x), `<div class="ev"><div class="t">${esc(t)}</div><div>${hd(`<h3>${esc(x)}</h3>`,ids)}</div></div>`]), ...evs.map(([id,e]) => { return [ord(e.t,e.e,e.title), `<div class="ev"><div class="t">${esc(e.t) || 'TBC'}${e.e ? `<small>${esc(e.e)}</small>` : ''}</div><div>${hd(`<h3>${esc(e.title)}<span class="is">${safe(e.url) ? linkBtn(e.url) : ''}${editBtn('events',id,e.title)}</span></h3>`,inn(e))}${e.place ? `<div class="w">Meet: ${esc(e.place)}</div>` : ''}${e.note ? `<div class="w nt">${esc(e.note)}</div>` : ''}${nest(id)}</div></div>`]; })].sort((a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[1]).join('')
    + (evs.length || fl.length ? '' : '<div class="empty">Nothing yet. Tap + to add a lesson or plan.</div>')
    + '</section>';
  }).join('');
@@ -412,6 +413,7 @@ function save(e){
  const {kind,id,cur} = ed, v = vals();
  if ('title' in v && !v.title){ toast('Add a name first.'); return; }
  if (v.url && !safe(v.url)){ toast('Links must start with https://'); return; }
+ if (kind === 'events') for (const k of ['t','e']){ const m = mins(v[k]); if (v[k] && m === null){ toast('Use a time like 09:30.'); return; } if (m !== null) v[k] = hm(m); }
  if (kind === 'events' && v.t && v.e && mins(v.e) <= mins(v.t)){ toast('The end time must be after the start.'); return; }
  if (['events','money','people'].includes(kind) && !inn(v).length && cur.k !== 'pay'){ toast('Pick at least one person.'); return; }
  if (kind === 'todo') v.each = !!cur.each && inn(v).length > 0; /* new items take one tick; older per-person items keep theirs */
