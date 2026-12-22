@@ -47,6 +47,7 @@ h1,h2,h3{line-height:1.2;margin:0;font-weight:700}h1,h2{font-family:Marcellus,Ge
 .hbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.mem{flex:none;width:44px;height:44px;margin:2px -8px 0 0;padding:0;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center}.mem svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 #gate{min-height:100vh;background:#2f3b40;color:#fff;display:flex;align-items:center}#gate .wrap{width:100%;max-width:460px}#gate h1{font-size:44px}#gate p{margin:10px 0 0}#gate .btn{margin:22px 10px 0 0;background:#fff;color:#22282c;border-color:#fff;font-weight:700}body:not(.in) .view,body:not(.in) .tabs{display:none}body.in #gate{display:none}
 .warn{border-bottom:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}.warn b{font-size:17px}
+.gi{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;margin-top:8px;font-size:15px;line-height:1.45}.gi>span{color:var(--mute);font-size:14px;padding-top:1px}.gi a{color:var(--blue);font-weight:600}.gi i{color:var(--mute);font-style:normal}
 .fl{padding:12px 0;border-bottom:1px solid var(--line)}
 .leg{display:grid;grid-template-columns:minmax(0,1fr) auto 12px auto;gap:0 6px;align-items:baseline;margin-top:6px;font-size:13px;color:var(--mute);line-height:1.5}
 .leg span{white-space:nowrap}.leg b{font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.leg i{font-style:normal;text-align:center}.leg em{grid-column:2/-1;font-style:normal;text-align:end}
@@ -67,7 +68,7 @@ h1,h2,h3{line-height:1.2;margin:0;font-weight:700}h1,h2{font-family:Marcellus,Ge
   <div class="sec"><h2>Know before you go</h2><div class="two" id="warn"></div></div>
   <div class="sec"><h2>Flights</h2><p class="sub">All times are local.</p><div class="two" id="flights"></div></div>
   <div class="sec"><h2>Where is everyone?</h2><p class="sub">Lost each other on the slopes? Tap to update your spot.</p><div id="spots"></div></div>
-  <div class="sec"><h2>Emergency contacts</h2><p class="sub">If something goes wrong on the mountain. All four of you can see this.</p><div class="two" id="gear"></div></div>
+  <div class="sec"><h2>Emergency contacts</h2><p class="sub">Who to call for each of you, and your travel insurance. All four of you can see this.</p><div class="two" id="gear"></div></div>
   <div class="sec"><h2>Emergency numbers</h2><div class="sos"><span>Val Thorens piste rescue</span><a href="tel:+33479000180">+33 4 79 00 01 80</a><span>European emergency number</span><a href="tel:112">112</a><p>Tell them the piste name, the nearest marker number, how many are hurt and whether they are conscious. Check the number against your lift pass on arrival.</p></div></div>
   <div class="sec"><h2>Car and hotel</h2><div id="book"></div></div>
  </div>
@@ -242,10 +243,13 @@ function renderSpot(){
  $('spots').innerHTML = !got.spot ? wait : IDS.map(i => { const s = data.spot[i]; return `<div class="row" style="display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center"><div>${tag(i)}</div><div>${s?.txt ? `<b>${esc(s.txt)}</b> <span class="w">${ago(+s.at || 0)}</span>` : '<span class="w">Not updated</span>'}</div></div>`; }).join('')
   + `<div class="ln">${['Skiing/Snowboarding','In a lesson','At bar','At restaurant','Sleeping'].map(x => `<button class="btn" data-spot="${x}">${x}</button>`).join('')}<button class="btn" data-edit="spot" data-id="${me}">Write my own</button></div>`;
 }
-const GF = [['ec','Emergency contact'],['ins','Insurer and phone']];
+const GF = [['ec','Emergency contact name'],['ecp','Their phone','tel'],['ins','Travel insurer'],['insp','Insurer 24-hour assistance line','tel'],['pol','Policy number']];
+/* older entries kept "Insurer / phone" in one box: the phone there is the contact's */
+const gearOf = i => { const g = {...(data.gear[i] || {})}; if (!('ecp' in g) && g.ins){ const m = /^(.*?)[\s\/,]*(\+?\d[\d\s()-]{6,})$/.exec(g.ins.trim()); if (m){ g.ins = m[1].trim(); g.ecp = m[2].trim(); } } return g; };
+const tel = s => { const n = String(s || '').replace(/[^\d+]/g,''); return n.length >= 6 ? `<a href="tel:${esc(n)}">${esc(s)}</a>` : esc(s); };
 function renderGear(){
- $('gear').innerHTML = !got.gear ? wait : IDS.map(i => { const g = data.gear[i] || {}, r = GF.filter(([k]) => g[k]);
-  return `<div class="row"><div class="ln" style="margin:0">${tag(i)}<button class="ic" data-edit="gear" data-id="${i}" aria-label="Edit" title="Edit">${IC.pen}</button></div>${r.map(([k,l]) => `<div class="w">${l}: <span style="color:var(--ink)">${esc(g[k])}</span></div>`).join('') || '<div class="w">Nothing added yet.</div>'}</div>`; }).join('');
+ $('gear').innerHTML = !got.gear ? wait : IDS.map(i => { const g = gearOf(i), a = g.ec || g.ecp, b = [g.ins && esc(g.ins), g.insp && '24h line '+tel(g.insp), g.pol && 'Policy '+esc(g.pol)].filter(Boolean);
+  return `<div class="row"><div class="ln" style="margin:0">${tag(i)}<button class="ic" data-edit="gear" data-id="${i}" aria-label="Edit" title="Edit">${IC.pen}</button></div>${a || b.length ? `<div class="gi"><span>Contact</span><div>${a ? [g.ec && `<b>${esc(g.ec)}</b>`, g.ecp && tel(g.ecp)].filter(Boolean).join('<br>') : '<i>Not added</i>'}</div><span>Insurance</span><div>${b.length ? b.join('<br>') : '<i>Not added</i>'}</div></div>` : '<div class="w">Nothing added yet.</div>'}</div>`; }).join('');
 }
 
 /* ---- who does what ---- */
@@ -400,7 +404,7 @@ function openEdit(kind,id,cur,vals){
   if (t === 'who') return `<div class="f">${l}<div class="pk">${P.map(([i,n]) => `<label><input type="checkbox" id="m-${k+i}" ${v[k+i] === true ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`;
   if (t === 'sh') return `<div id="shbox">${P.map(([i,n]) => `<label class="f">${n} (£)<input id="m-${k+i}" inputmode="decimal" value="${esc(v[k+i])}"></label>`).join('')}</div>`;
   if (O[t]) return `<label class="f">${l}<select id="m-${k}">${O[t]().map(([a,b]) => `<option value="${esc(a)}" ${a === (v[k] ?? '') ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>`;
-  return t === 'area' ? `<label class="f">${l}<textarea id="m-${k}" rows="3">${esc(v[k])}</textarea></label>` : `<label class="f">${l}<input id="m-${k}" ${t === 'time' ? 'type="time"' : t === 'num' ? 'inputmode="decimal"' : ''} value="${esc(v[k])}"></label>`; }).join('');
+  return t === 'area' ? `<label class="f">${l}<textarea id="m-${k}" rows="3">${esc(v[k])}</textarea></label>` : `<label class="f">${l}<input id="m-${k}" ${t === 'tel' ? 'type="tel" autocomplete="off"' : t === 'time' ? 'type="time"' : t === 'num' ? 'inputmode="decimal"' : ''} value="${esc(v[k])}"></label>`; }).join('');
  $('mdel').hidden = !id || !!one[kind]; shbox(); $('modal').hidden = false; $('mform').querySelector('input,select')?.focus();
 }
 const shbox = () => { if ($('shbox')) $('shbox').hidden = $('m-mode').value !== 'c'; };
@@ -419,6 +423,7 @@ function save(e){
  if (kind === 'todo') v.each = !!cur.each && inn(v).length > 0; /* new items take one tick; older per-person items keep theirs */
  if (kind === 'spot') v.at = Date.now();
  if (kind === 'snow'){ if (['hi','lo','avy'].some(k => v[k] && !/^\d{1,3}$/.test(v[k]))){ toast('Use whole numbers only.'); return; } v.at = Date.now(); }
+ if (kind === 'gear'){ closeEdit(); db.doc('gear/'+id).set(v,{merge:true}).then(() => toast('Saved.')).catch(failed('gear')); return; }
  if (kind === 'money'){
   v.p = pence(v.amt); delete v.amt; if (Number.isNaN(v.p) || v.p === 0){ toast('Enter an amount like 95 or 95.50.'); return; }
   let sum = 0; for (const i of IDS){ const x = v.mode === 'c' ? pence(v['sh_'+i]) : null; if (Number.isNaN(x)){ toast('Check the individual amounts.'); return; } v['sh_'+i] = x || 0; sum += x || 0; if (v.mode === 'c') v['w_'+i] = !!x; }
@@ -448,6 +453,7 @@ document.addEventListener('click', e => {
  if (d.spot){ if (needMe() && ready()) db.doc('spot/'+me).set({txt:d.spot,at:Date.now()}).catch(failed('spot')); return; }
  if (d.paid){ if (!ready()) return; b.disabled = true; const [x,y,v] = d.paid.split('|'), ref = db.collection('money').doc(); ref.set({k:'pay',title:'Repayment',note:'',payer:x,to:y,p:+v,at:Date.now()}).then(() => toast('Recorded.', () => ref.delete().catch(failed('money')))).catch(failed('money')); return; }
  if (d.edit){ if (!ready()) return; if (d.edit === 'spot' && !needMe()) return; back = b; const cur = {...(data[d.edit][d.id] || {})};
+  if (d.edit === 'gear') Object.assign(cur, gearOf(d.id));
   if (d.edit === 'people') (flightGroups().find(g => g.includes(d.id)) || [d.id]).forEach(i => { cur['w_'+i] = true; });
   if (cur.k === 'pay'){ ed = {kind:'money',id:d.id,cur}; $('mtitle').textContent = 'Repayment'; $('mform').innerHTML = `<p>${esc(NAME[cur.payer])} repaid ${gbp(cur.p)} to ${esc(NAME[cur.to])}. If this is wrong, delete it and add it again.</p>`; $('mdel').hidden = false; $('msave').hidden = true; $('modal').hidden = false; return; }
   $('msave').hidden = false; openEdit(d.edit,d.id,cur); return; }
